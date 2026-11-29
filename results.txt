@@ -1,0 +1,50 @@
+PASS T1  June deposit matches hand calculation
+       expected: 325 ML
+       actual:   325 ML
+PASS T2  Drinking water per month
+       expected: 5.016 ML
+       actual:   5.016 ML
+PASS T3  Current plan overdraft month (normal rain)
+       expected: some month before year 10
+       actual:   May of year 4
+PASS T4  Drought overdraft is earlier than normal
+       expected: drought < normal
+       actual:   31 < 47
+PASS T5  Early warning comes at least 6 months before overdraft
+       expected: >= 6 months gap
+       actual:   28 months
+PASS T6  Optimised plan is safe and follows the rules
+       expected: water <= budget, max crop <= 40%, food >= 30%, no overdraft
+       actual:   water 1785 / budget 1817, max 40%, food 95%, overdraft null
+PASS T7  Exhaustive search >= greedy income
+       expected: opt >= greedy
+       actual:   25200000 vs 21000000
+PASS T8  Optimiser matches an independent brute-force (50% steps)
+       expected: 21000000
+       actual:   21000000
+PASS T9  Invalid inputs give 3 clear errors
+       expected: population, Aug rainfall, plan > 100%
+       actual:   Population cannot be below 0. | Rainfall for Aug must be 0 or more. | Crop plan adds up to 172%; it cannot be more than 100%.
+PASS T10  Zero rain gives "no feasible plan" instead of crashing
+       expected: feasible = false
+       actual:   feasible = false, budget -60.2
+PASS T11  No people and no crops never overdraws
+       expected: overdraft = null
+       actual:   null
+PASS T12  Full search (5% steps, 6 crops) runs under 1 second
+       expected: < 1000 ms
+       actual:   1 ms
+PASS T13  Recharge -30% / +30% gives earlier / later overdraft
+       expected: low <= mid <= high
+       actual:   32 <= 47 <= 106
+PASS T14  Calendar dates
+       expected: June 2026 / May 2030
+       actual:   June 2026 / May 2030
+PASS T15  Arsenic above 0.01 mg/L flagged, clean sample passes
+       expected: unsafe / safe
+       actual:   unsafe / safe
+PASS T16  Flood alert only in the flood scenario
+       expected: 1 flood alert (August 2026) / 0
+       actual:   1 (August 2026) / 0
+
+16 passed, 0 failed

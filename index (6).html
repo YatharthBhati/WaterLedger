@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaterLedger: a bank statement for groundwater</title>
+<link rel="icon" href="logo.svg">
+<style>
+  :root{--ink:#0d2233;--muted:#5b6b78;--line:#d9e2e8;--bg:#f4f8fa;--card:#fff;--blue:#1565c0;--teal:#00897b;--red:#c62828;--amber:#e08a00;--paper:#fbf6e9;--paperline:#e7dcbf}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header{background:linear-gradient(135deg,#0d1236,#2a2470 60%,#0f4c6b);color:#fff;padding:28px 20px 34px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+  header h1{margin:0 0 4px;font-size:30px;letter-spacing:-.5px}
+  header p{margin:6px 0 0;max-width:820px;opacity:.93}
+  .facts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .fact{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 12px;font-size:13px;max-width:260px}
+  .fact b{display:block;font-size:20px}
+  main{padding:20px 0 40px}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+  .card h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .step{background:var(--blue);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+  label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;margin:6px 0}
+  label span{color:var(--muted)}
+  input[type=number],select{width:110px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:13.5px}
+  input[type=range]{width:130px}
+  .crop{display:grid;grid-template-columns:24px 1fr 130px 44px;align-items:center;gap:6px;font-size:13.5px;margin:5px 0}
+  .crop small{color:var(--muted);display:block;font-size:11.5px}
+  .total{font-size:13px;margin-top:6px;color:var(--muted)}
+  .total.bad{color:var(--red);font-weight:600}
+  .rain{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:4px}
+  .rain input{width:100%;padding:4px;font-size:12px}
+  .rain div{font-size:11px;color:var(--muted);text-align:center}
+  .err{background:#fdecea;border:1px solid #f5c2c0;color:var(--red);border-radius:10px;padding:10px 12px;font-size:13.5px;display:none;margin-bottom:12px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  @media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafcfd}
+  .kpi .l{font-size:12px;color:var(--muted)}
+  .kpi .v{font-size:20px;font-weight:700;margin-top:2px}
+  .kpi.red .v{color:var(--red)} .kpi.green .v{color:var(--teal)} .kpi.amber .v{color:var(--amber)}
+  canvas{width:100%;height:280px;display:block}
+  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);flex-wrap:wrap;margin-top:6px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+  button{font:inherit;font-size:14px;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;background:var(--blue);color:#fff;font-weight:600}
+  button.ghost{background:#e8f0f8;color:var(--blue)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  tr.win td{background:#e8f5f2}
+  .note{font-size:12.5px;color:var(--muted)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .passbook{background:var(--paper);border:1px solid var(--paperline);border-radius:12px;padding:16px;background-image:repeating-linear-gradient(transparent 0 31px,var(--paperline) 31px 32px)}
+  .pb-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #b89c5a;padding-bottom:8px;margin-bottom:8px}
+  .pb-head b{font-size:18px}
+  .pb-line{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px;padding:5px 0}
+  .drops{font-size:24px;letter-spacing:2px;line-height:1.3;word-break:break-all}
+  .status{font-weight:700;padding:6px 10px;border-radius:8px;display:inline-block;margin-top:8px}
+  .status.ok{background:#d9f2ec;color:#00695c}.status.warn{background:#fff1d6;color:#8a5300}.status.bad{background:#fde0dd;color:var(--red)}
+  .trace{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#0d2233;color:#d7e6f2;border-radius:10px;padding:12px;white-space:pre-wrap;overflow:auto}
+  details summary{cursor:pointer;font-weight:600}
+.jump{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.jump a{color:#fff;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:20px;text-decoration:none;font-size:13.5px}.jump a:hover{background:rgba(255,255,255,.3)}
+  .wide{margin-top:4px}.wide h2{font-size:20px}.yes{color:#00897b;font-weight:700}.no{color:#c62828;font-weight:700}.mid{color:#e08a00;font-weight:700}
+  .tablewrap{overflow-x:auto}
+  .ev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:800px){.ev{grid-template-columns:1fr}}
+  .ev div{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fafcfd;font-size:14px}.ev b{display:block;font-size:22px;color:var(--blue)}
+.usp{background:linear-gradient(135deg,#0d1236,#2a2470);color:#fff;border-radius:14px;padding:18px;margin-top:14px}.usp h3{margin:0 0 6px}.usp .big{font-size:18px;margin:0 0 12px}.usp .note{color:#dbe9f2}
+  .usp4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:800px){.usp4{grid-template-columns:1fr 1fr}}.usp4 div{background:rgba(255,255,255,.12);border-radius:10px;padding:10px;font-size:13.5px}.usp4 b{display:block;margin-bottom:4px}
+.spec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}@media(max-width:800px){.spec{grid-template-columns:1fr 1fr}}.spec div{border-radius:12px;padding:12px;font-size:14px;color:#fff}.spec div:nth-child(1){background:#2a9d8f}.spec div:nth-child(2){background:#7b61ff}.spec div:nth-child(3){background:#e76f6f}.spec div:nth-child(4){background:#e9a23b}.spec b{display:block;font-size:15px;margin-bottom:4px}
+  #hero{position:relative;overflow:hidden;padding-top:40px;padding-bottom:44px}
+  #hero>.wrap{position:relative;z-index:2}
+  #pond{position:absolute;inset:0;width:100%;height:100%;z-index:0;cursor:crosshair}
+  .pond-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(13,18,54,.78) 0%,rgba(13,18,54,.45) 55%,rgba(13,18,54,.1) 100%)}
+  #hero h1{font-size:46px;animation:rise 2.2s cubic-bezier(.2,.7,.2,1) both}
+  #hero h1 svg{animation:rise 2.2s .1s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes rise{0%{transform:translateY(38px);opacity:0;filter:blur(10px)}60%{opacity:1}100%{transform:none;opacity:1;filter:none}}
+  .hint{font-size:12px;opacity:.7;margin-top:10px}
+  @media (prefers-reduced-motion:reduce){#hero h1,#hero h1 svg{animation:none}}
+  #hero .wrap{pointer-events:none}#hero .wrap a,#hero .wrap nav{pointer-events:auto}
+.qgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px}@media(max-width:700px){.qgrid{grid-template-columns:1fr}}
+  .qgrid input{width:90px}
+  .al{border-left:4px solid var(--amber);background:#fff8ea;padding:8px 10px;border-radius:8px;margin:6px 0;font-size:13.5px}.al.severe{border-color:var(--red);background:#fdecea}.al b{margin-right:6px}
+  footer{font-size:12.5px;color:var(--muted);padding:20px 0 40px;border-top:1px solid var(--line)}
+  a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header id="hero"><canvas id="pond" aria-hidden="true"></canvas><div class="pond-shade"></div>
+  <div class="wrap">
+    <div style="font-size:13px;opacity:.85;letter-spacing:.2px">DAIS HackED · Junior · SDG 6 (prompt 6.2 "Day Zero", also 6.1) · linked: SDG 12, SDG 15</div>
+    <h1 style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140" width="44" height="52" style="vertical-align:middle;margin-right:10px">
+  <defs>
+    <clipPath id="d"><path d="M60 6 C60 6 16 60 16 90 A44 44 0 0 0 104 90 C104 60 60 6 60 6 Z"/></clipPath>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd1e8"/><stop offset="1" stop-color="#6d5cf0"/></linearGradient>
+  </defs>
+  <path d="M60 6 C60 6 16 60 16 90 A44 44 0 0 0 104 90 C104 60 60 6 60 6 Z" fill="#141a46"/>
+  <g clip-path="url(#d)">
+    <path d="M0 84 Q20 76 40 84 T80 84 T120 84 V140 H0Z" fill="url(#w)"/>
+    <g stroke="#ffffff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round">
+      <line x1="10" y1="100" x2="110" y2="100"/><line x1="10" y1="112" x2="110" y2="112"/><line x1="10" y1="124" x2="110" y2="124"/>
+    </g>
+    <g stroke="#8f7cf8" stroke-opacity=".5" stroke-width="1.6" stroke-dasharray="3 4"><line x1="10" y1="58" x2="110" y2="58"/></g>
+  </g>
+  <path d="M60 6 C60 6 16 60 16 90 A44 44 0 0 0 104 90 C104 60 60 6 60 6 Z" fill="none" stroke="#8f7cf8" stroke-width="4"/>
+</svg>
+Water<span style="color:#b3a6ff">Ledger</span></h1>
+    <p><b>A bank statement for groundwater.</b> Villages see their money in a passbook, but they cannot see the water under their feet until the wells go dry. WaterLedger keeps the account: rain that soaks in is a <b>deposit</b>, every crop and every household is a <b>withdrawal</b>. It forecasts the <b>overdraft date</b> and finds a crop plan that keeps the account healthy.</p>
+    <div class="facts">
+      <div class="fact"><b>50%</b>of the water the world withdraws for homes comes from groundwater (UN WWDR 2022)</div>
+      <div class="fact"><b>71%</b>of 1,693 aquifers studied are dropping; in 30% the decline is speeding up (Nature, 2024)</div>
+      <div class="fact"><b>111 train trips</b>carried drinking water to Latur, India in 2016 after its supply ran dry</div>
+      <div class="fact"><b>0 data</b>collected about people. Runs offline in any browser.</div>
+    </div>
+    <div class="hint">Touch the water: move to ripple it, click to drop rain. Every drop that soaks in is a deposit.</div>
+    <nav class="jump"><a href="#app">Try it</a><a href="#why">Why</a><a href="#alts">Competitors &amp; USP</a><a href="#weak">Weaknesses</a><a href="#journey">How the idea changed</a><a href="#data">Data &amp; models</a><a href="#judges">For our judges</a><a href="#eval">Self-evaluation</a><a href="#score">Rubric map</a></nav>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div id="err" class="err"></div>
+  <div class="grid">
+    <!-- LEFT: inputs -->
+    <div>
+      <div class="card">
+        <h2><span class="step">1</span>The village</h2>
+        <p class="note" id="vname">Sample village: every number is a labelled assumption for the demo. Change any of them.</p>
+        <label>Catchment area (ha)<input type="number" id="catchmentHa" min="1"></label>
+        <label>Cropland (ha)<input type="number" id="croplandHa" min="0"></label>
+        <label>Population<input type="number" id="population" min="0"></label>
+        <label>Litres / person / day<input type="number" id="litresPerPersonDay" min="0"></label>
+        <label>Rain that soaks in (0–1)<input type="number" id="rechargeFactor" step="0.01" min="0" max="1"></label>
+        <label>Water in storage now (ML)<input type="number" id="startStorageML" min="0"></label>
+        <label>Drinking reserve (months)<input type="number" id="reserveMonths" min="0"></label>
+        <div class="note" style="margin-top:8px">Monthly rainfall (mm), Jun → May</div>
+        <div class="rain" id="rain"></div>
+        <label style="margin-top:10px">Rain scenario
+          <select id="scenario">
+            <option value="normal">Normal years</option>
+            <option value="dry">Every year 25% drier</option>
+            <option value="drought">Two drought years (50%) first</option>
+            <option value="flood">Flood: August 2026 gets 3× rain</option>
+          </select></label>
+        <div class="row" style="margin-top:8px"><button class="ghost" id="reset">Reset sample</button></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">2</span>What farmers plant now</h2>
+        <div id="crops"></div>
+        <div class="total" id="planTotal"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: outputs -->
+    <div>
+      <div class="card">
+        <h2><span class="step">3</span>The ledger</h2>
+        <div class="kpis">
+          <div class="kpi green"><div class="l">Deposits / year (rain soaking in)</div><div class="v" id="kDep">–</div></div>
+          <div class="kpi"><div class="l">Withdrawals / year (crops + homes)</div><div class="v" id="kWd">–</div></div>
+          <div class="kpi amber"><div class="l">Early warning</div><div class="v" id="kWarn">–</div></div>
+          <div class="kpi red"><div class="l">Day Zero: drinking reserve hit</div><div class="v" id="kOver">–</div></div>
+        </div>
+        <canvas id="chart" width="1000" height="280"></canvas>
+        <div class="legend">
+          <span><i style="background:#c62828"></i>Current plan</span>
+          <span><i style="background:#00897b"></i>WaterLedger plan</span>
+          <span><i style="background:#e08a00;height:2px;border-top:1px dashed #e08a00"></i>Drinking-water reserve</span><span>Below 0 = water that does not exist: wells dry, tankers or trains needed</span>
+        </div>
+        <p class="note" id="sentence"></p>
+        <p class="note" id="sens"></p>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">4</span>Find a plan that never runs dry</h2>
+        <div class="row">
+          <label style="margin:0">Max share of one crop (%)<input type="number" id="maxCrop" value="40" min="5" max="100" step="5" style="width:70px"></label>
+          <label style="margin:0">Min food crops (%)<input type="number" id="minFood" value="30" min="0" max="100" step="5" style="width:70px"></label>
+          <button id="optBtn">Optimise</button>
+        </div>
+        <p class="note">Checks <b>every</b> crop mix in 5% steps and keeps the one that earns most while average yearly use stays inside average yearly recharge. "Max share" spreads risk like a portfolio: one pest or price crash can't wipe out the village.</p>
+        <div id="optOut"></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">5</span>The passbook farmers can read and hear</h2>
+        <div class="row" style="margin-bottom:10px">
+          <label style="margin:0">Language
+            <select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
+          <label style="margin:0">Plan
+            <select id="pbPlan"><option value="current">Current plan</option><option value="opt">WaterLedger plan</option></select></label>
+          <label style="margin:0;flex:1">Month <input type="range" id="month" min="0" max="119" value="0" style="width:100%"></label>
+          <button id="speak">🔊 Read aloud</button>
+        </div>
+        <div class="passbook" id="passbook"></div>
+        <p class="note">Each 💧 = one month of water at today's use if no more rain came (up to 3 years shown). Uses the browser's built-in voice; Hindi and Marathi need a voice installed on the device.</p>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">6</span>Show the working (one month traced)</h2>
+        <div class="trace" id="trace"></div>
+      </div>
+
+
+      <div class="card">
+        <h2><span class="step">7</span>Is the water safe to drink? (purity check)</h2>
+        <p class="note">Water can look clean and still be unsafe (SDG 6.1). Enter readings from a ₹-cheap test-strip kit or a lab report. Limits: India's BIS IS 10500:2012, in line with WHO guidelines. Leave a box empty if not tested.</p>
+        <div class="qgrid">
+          <label>E. coli per 100 mL<input type="number" id="q_ecoli" step="1" placeholder="0"></label>
+          <label>Arsenic (mg/L)<input type="number" id="q_arsenic" step="0.001" placeholder="0.005"></label>
+          <label>Fluoride (mg/L)<input type="number" id="q_fluoride" step="0.1" placeholder="0.8"></label>
+          <label>Nitrate (mg/L)<input type="number" id="q_nitrate" step="1" placeholder="20"></label>
+          <label>TDS (mg/L)<input type="number" id="q_tds" step="10" placeholder="400"></label>
+          <label>pH<input type="number" id="q_ph" step="0.1" placeholder="7.2"></label>
+        </div>
+        <div class="row"><button id="qBtn">Check water</button><button class="ghost" id="qSample">Try a "looks clean" sample</button></div>
+        <div id="qOut"></div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">8</span>Alerts: droughts, floods, crops and unsafe water</h2>
+        <p class="note">A village registers once and gets warnings. <b>Hackathon version:</b> only a village name is stored, in this browser, and alerts appear on screen. No phone numbers or names are collected, following rule 11. SMS alerts in local languages are the <b>planned</b> next step.</p>
+        <div class="row"><label style="margin:0;flex:1">Village name<input type="text" id="vReg" placeholder="e.g. Sample village" style="width:100%"></label><button id="regBtn">Register for alerts</button></div>
+        <div id="alertOut"></div>
+      </div>
+      <div class="card">
+        <details>
+          <summary>Assumptions, sources and limits</summary>
+          <table style="margin-top:10px" id="cropTable"></table>
+          <ul class="note">
+            <li><b>Crop water need</b>: midpoints of FAO typical ranges (Brouwer &amp; Heibloem, FAO Irrigation Water Management Manual 3, 1986). <b>Rain used by crop</b> and <b>profit per hectare</b> are placeholder assumptions to replace with local data.</li>
+            <li><b>55 litres per person per day</b>: India's Jal Jeevan Mission rural norm.</li>
+            <li><b>Recharge factor</b>, catchment, storage and rainfall are sample values, not measurements.</li>
+            <li>Limits: crop use is spread evenly over the year; one aquifer "bucket" with no lateral flow; no surface water or tankers. A real version would use satellite rainfall and evapotranspiration plus real well levels.</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <section class="card wide" id="why">
+    <h2>Why this problem? (background research)</h2>
+    <div class="ev">
+      <div><b>Half</b>Groundwater provides half the water withdrawn for domestic use worldwide, including drinking water for most rural people who are not on piped supply, and about 25% of irrigation water. <span class="note">UN World Water Development Report 2022, <i>Groundwater: Making the invisible visible</i></span></div>
+      <div><b>71% / 30%</b>A study of 170,000 monitoring wells in 1,693 aquifers found levels dropping in 71% of them, with the decline accelerating in 30%. It was worst under farmland in dry climates. <span class="note">Jasechko et al., <i>Nature</i> 625, 2024</span></div>
+      <div><b>111 trips</b>In 2016, after three failed monsoons, Latur's tap supply stopped in February. The "Jaldoot" water train ran 111 trips from Miraj, about 340 km away, from April to August, carrying more than 25 crore litres. <span class="note">PTI and IANS via Business Standard, 9 Aug 2016</span></div>
+    </div>
+    <p><b>Who exactly is the user?</b> The <b>village water committee and farmers</b> in drought-prone, groundwater-dependent areas such as Marathwada in India. They decide every season what to plant, but they cannot see the aquifer they are drawing from. The same pattern exists in dry farming regions worldwide.</p>
+    <div class="spec">
+      <div><b>TODAY</b>Wells are falling in 71% of aquifers, and nobody can see it happening.</div>
+      <div><b>WHAT IF?</b>A village keeps planting thirsty crops for three more dry years.</div>
+      <div><b>2036</b>Day Zero: taps stop, and water arrives by tanker or by train, like Latur in 2016.</div>
+      <div><b>THE FIX</b>A passbook that shows the balance and the Day Zero date before it comes, and the crop change that prevents it.</div>
+    </div>
+    <p>The root cause is not only less rain. <b>Groundwater is invisible</b>, so no one sees the account going into the red until the well is empty. The UN report's own title is "making the invisible visible", and the <i>Nature</i> study's lead author says "groundwater is often viewed as a bank account for water". The same study found some aquifers <b>recovered</b> where communities limited pumping. So the problem can be fixed, if people can see it in time.</p>
+  </section>
+
+  <section class="card wide" id="alts">
+    <h2>Competitor analysis: who already works on this, and why WaterLedger is different</h2>
+    <p><b>Honest finding first:</b> village water budgeting is <i>not</i> new, and that is good news, because it proves the idea works.
+      <ul>
+        <li>WOTR, an NGO, runs water budgets in Maharashtra villages, which hang the numbers on a public board.</li>
+        <li>Farmers in Jalna already call their well level their "bank balance".</li>
+        <li>India's Atal Bhujal Yojana has produced 8,203 village water budgets.</li>
+      </ul>
+      So we did not invent the water budget. We asked what these tools <b>still can't do</b>, and built that.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Competitor</th><th>What it does well</th><th>What it can't do</th><th>What WaterLedger does differently</th></tr>
+      <tr><td><b>Atal Bhujal Yojana</b> (Govt. of India, 2019, ₹6,000 crore)</td><td>Water budgets and water security plans in 8,203 village councils; public display boards</td><td>Budgets are prepared once a year with experts. Critics found one plan "does not accurately represent the ground reality" (IDR, 2023). Gives one number with no uncertainty.</td><td>A 10-year month-by-month forecast with drought scenarios, plus a <b>±30% uncertainty range</b>, so a wrong input can't hide behind one exact number.</td></tr>
+      <tr><td><b>WOTR Water Stewardship</b> (NGO, ~270 villages)</td><td>Trains villagers; seasonal water budget; proven improvement in village water status</td><td>Needs trained staff in every village, so it scales slowly. Budget is for <i>this season</i>, not "when do we run out".</td><td>Anyone can run it on a phone in minutes and see the <b>overdraft date</b> and a <b>warning 28 months ahead</b>.</td></tr>
+      <tr><td><b>MyWell app / MARVI</b> (Western Sydney Univ.)</td><td>Volunteers measure real well levels and rainfall; excellent real data; used in India, Laos, Pakistan</td><td>Records what <i>has</i> happened. No forecast, no crop plan.</td><td>Turns data like this into a forecast and a crop plan. <b>MyWell is a future data source, not a rival.</b></td></tr>
+      <tr><td><b>PoCRA Water Budget app</b> (Maharashtra Agriculture Dept.)</td><td>Science-grade soil-water models for each village</td><td>Made for agriculture officers, in an official workflow</td><td>Made for <b>farmers themselves</b>: picture passbook, voice in Hindi/Marathi/English, no login.</td></tr>
+      <tr><td><b>OpenET</b> (NASA + USGS, USA)</td><td>Free satellite data on how much water crops use, field by field</td><td>Western USA only; gives data, not decisions</td><td>Gives a decision: <b>which crop mix keeps the account healthy</b>. OpenET-style satellite data is our next step.</td></tr>
+      <tr><td><b>Well sensors (IoT)</b></td><td>Accurate, real-time levels</td><td>Costly hardware that needs maintenance; shows the fall, not the fix</td><td>₹0, no hardware, works offline</td></tr>
+    </table></div>
+
+    <h3 style="margin-top:16px">Compared the way the HackED guide asks: who it helps, cost, data needed, build time</h3>
+    <div class="tablewrap"><table>
+      <tr><th>Option</th><th>Who it helps</th><th>Cost</th><th>Data needed</th><th>Time to build or roll out</th></tr>
+      <tr><td>Well sensors (IoT)</td><td>Officials, rich farms</td><td class="no">High (hardware)</td><td>None (it makes data)</td><td class="no">Months, plus maintenance</td></tr>
+      <tr><td>NGO-led water budget (WOTR model)</td><td>Villages with trained staff</td><td class="mid">Staff time</td><td>Rain + well levels</td><td class="no">Years to scale village by village</td></tr>
+      <tr><td>Satellite dashboard (OpenET-style)</td><td>Experts</td><td class="mid">Free data, costly build</td><td>Satellite imagery</td><td class="no">Too big for 24 h</td></tr>
+      <tr class="win"><td><b>WaterLedger</b></td><td>Village committee + farmers</td><td class="yes">₹0</td><td>Rainfall, people, crops (estimates allowed)</td><td class="yes">Built this weekend, opens on any phone</td></tr>
+    </table></div>
+
+    <div class="usp">
+      <h3>Our unique selling point</h3>
+      <p class="big">Other tools tell a village <b>how much water it has</b>. WaterLedger tells it <b>when the water will run out, how sure we are, and the cheapest crop change that stops it</b>, in a passbook anyone can <b>hear</b>.</p>
+      <div class="usp4">
+        <div><b>1 · Overdraft date</b>A forward forecast with drought scenarios and an early warning, not a one-season snapshot.</div>
+        <div><b>2 · Honest uncertainty</b>Every forecast comes with a range. We found no other village tool that shows one.</div>
+        <div><b>3 · Portfolio optimiser</b>It checks every crop mix with finance-style risk caps (no crop above 40%) and shows the income cost of safety: −3.4% here.</div>
+        <div><b>4 · Built for the farmer</b>Voice passbook in local languages, every step of the maths shown, free, offline, no personal data.</div>
+      </div>
+      <p class="note"><b>Why competitors don't simply do this:</b> government and NGO budgets are built around experts filling in forms once a season, and data apps are built to <i>collect</i> data rather than decide. Our moat is the combination of forecast + optimiser + voice in one free offline tool. It is small today, and we say so. The real-world path is to <b>plug into what exists</b>: MyWell data in, and Atal Jal's 8,203 village councils as the route to farmers.</p>
+    </div>
+    <p class="note"><b>Inside the app we also compared two algorithms</b> (step 4): greedy "most ₹ per drop" vs our full search. Under the same rules the full search earns 17% more, and test T8 checks it against a separate brute force.</p>
+  </section>
+
+  <section class="card wide" id="weak">
+    <h2>Weaknesses and vulnerabilities (critical thinking)</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Risk</th><th>What could go wrong</th><th>What we did about it</th></tr>
+      <tr><td><b>Garbage in, garbage out</b></td><td>A wrong recharge factor gives a wrong date. 30% either way moves the overdraft by years.</td><td>The "How sure are we?" line shows the range every time (test T13). Every assumption is labelled. Real data is the next step.</td></tr>
+      <tr><td><b>False comfort</b></td><td>A "never runs dry" result could make people pump more.</td><td>Early warning a full year ahead, a drought scenario, and a drinking-water reserve that is never counted as usable.</td></tr>
+      <tr><td><b>Manipulation</b></td><td>Someone could enter numbers to "prove" they can pump more.</td><td>The working is shown line by line (step 6), so anyone at a village meeting can check it. Assumptions are public.</td></tr>
+      <tr><td><b>Blame and conflict</b></td><td>It could be used to blame one farmer.</td><td>It works at village level only and never asks for names or per-farm data. No personal data at all.</td></tr>
+      <tr><td><b>Over-trusting the computer</b></td><td>The optimiser's plan is treated as an order.</td><td>It shows the trade-off (income vs water) and says "the village decides". Rules like max per crop and min food are set by people.</td></tr>
+      <tr><td><b>Model is simple</b></td><td>One "bucket" aquifer, crop water spread evenly, profits are placeholders.</td><td>Stated openly in the assumptions. Tested only on sample numbers, not yet on a real village.</td></tr>
+      <tr><td><b>Language and access</b></td><td>The Hindi and Marathi text was written with AI, and voices may be missing on some phones.</td><td>Picture-based passbook (💧 = 1 month). Native-speaker check is on our to-do list.</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card wide" id="journey">
+    <h2>How the idea changed (reflection)</h2>
+    <ol>
+      <li><b>Started wide:</b> heat in classrooms, e-waste, education tools. We dropped them because they felt local or small next to a global problem.</li>
+      <li><b>Picked groundwater:</b> it is global (half of domestic water), urgent (71% of aquifers falling) and invisible. Invisibility is a <i>design</i> problem, not only a science problem.</li>
+      <li><b>Found the metaphor:</b> everyone understands a bank account and an overdraft. Then we found the <i>Nature</i> author uses the same image, which told us it is a fair one.</li>
+      <li><b>Testing changed the product:</b> the early warning first came at the same moment as the disaster (T5). The passbook said "1007 months", true but useless. The comparison with greedy was unfair. All three were fixed.</li>
+      <li><b>Competitor research changed our pitch:</b> we found that village water budgets already exist (WOTR, Atal Jal, PoCRA). Instead of claiming "first", we sharpened the USP to what they can't do: overdraft date, uncertainty, optimiser, voice.</li>
+      <li><b>Added honesty features:</b> the uncertainty range, labelled assumptions, and the weaknesses table above.</li>
+    </ol>
+  </section>
+
+
+  <section class="card wide" id="data">
+    <h2>Data, models and AI: how WaterLedger knows what it knows</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Step</th><th>What we did this weekend</th><th>How a real village would do it</th></tr>
+      <tr><td><b>1 · Evidence</b></td><td>Took every headline number from sources we opened ourselves: UN World Water Development Report 2022, Jasechko et al. (<i>Nature</i>, 2024), PTI/IANS reports on Latur 2016, PIB / Lok Sabha answers on Atal Bhujal Yojana</td><td>Same, plus the Central Ground Water Board's district reports</td></tr>
+      <tr><td><b>2 · Model inputs</b></td><td>Crop water needs from FAO's manual; 55 L/person/day from Jal Jeevan Mission; water limits from BIS IS 10500:2012 and WHO. Village numbers are <b>labelled samples</b>.</td><td>Monthly rainfall from IMD; well levels measured by trained volunteers (the MyWell method); crop areas from the village meeting; test-strip results</td></tr>
+      <tr><td><b>3 · Model</b></td><td>A water-balance simulation (physics, not guesswork) plus a full-search optimiser. We chose these <b>over machine learning</b> because a single village has no training data, and a model the committee can check line by line earns more trust than a black box.</td><td>Once 2–3 years of real well readings exist, use them to calibrate the recharge factor (the least certain number)</td></tr>
+      <tr><td><b>4 · Checking</b></td><td>16 automatic tests, a hand calculation of one month, an independent brute-force check, and a ±30% uncertainty range on every forecast</td><td>Back-test against Latur 2010–16: would it have warned before the water trains?</td></tr>
+      <tr><td><b>5 · AI tools</b></td><td>Claude (Anthropic) helped brainstorm, draft code and check maths. Every suggestion was accepted, changed or rejected by us (see DECISION_LOG.md).</td><td>No AI is needed to run the tool. It is plain code that works offline.</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card wide" id="feasible">
+    <h2>Why it is feasible</h2>
+    <ul>
+      <li><b>Cost ₹0:</b> one web page, no server, no hardware, no paid tools. It runs on a ₹6,000 phone and works offline.</li>
+      <li><b>Built and tested in one weekend</b>, with the AI help disclosed in DECISION_LOG.md: 16/16 tests pass.</li>
+      <li><b>Data already exists:</b> IMD rainfall is public, villages in Atal Jal already measure wells, and test-strip kits are cheap.</li>
+      <li><b>A ready route to users:</b> 8,203 village councils under Atal Bhujal Yojana already prepare water budgets every year. WaterLedger can turn that budget into a forecast.</li>
+      <li><b>Pilot plan:</b> one village committee in Marathwada over the 2027 monsoon, with three well readings a month. Success = the committee changes at least one crop decision because of the passbook.</li>
+    </ul>
+  </section>
+
+  <section class="card wide" id="judges">
+    <h2>Why it matters to our judges</h2>
+    <div class="ev">
+      <div><b style="font-size:16px">Vidur Madhav · design</b>Design that fits how people already live. Villagers understand a bank passbook, so we used one. Built with your Today → What if → 2036 → The fix frame. Like a seed pencil, it closes a loop: water used is water planned for.</div>
+      <div><b style="font-size:16px">Harshal Jalan · finance and risk</b>Groundwater treated as a balance sheet: deposits, withdrawals, an overdraft date, a portfolio-style cap on any single crop, and a ±30% stress test. It is risk management for a village's most important asset.</div>
+      <div><b style="font-size:16px">Nidhi Bhatt · computer science</b>Pure functions that are easy to test, a search algorithm with pruning that we can explain, 16 tests including real bugs we caught and fixed, and the full working shown in the app.</div>
+    </div>
+  </section>
+
+  <section class="card wide" id="eval">
+    <h2>Self-evaluation: weaknesses we found and how we fixed them</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Weakness (as a judge would see it)</th><th>Fix</th><th>Still open</th></tr>
+      <tr><td>"Water budgeting already exists"</td><td>We researched 6 competitors and built only what they lack: forecast, uncertainty, optimiser, voice</td><td>Must prove it in a real village</td></tr>
+      <tr><td>"One exact date is false confidence"</td><td>±30% range on every forecast (Feb 2029 to Apr 2035 for the sample)</td><td>Needs real well data to narrow it</td></tr>
+      <tr><td>"The warning comes too late"</td><td>Bug found by test T5 (0 months' notice) → now 28 months</td><td>–</td></tr>
+      <tr><td>"Only one water problem"</td><td>Added a purity check (water that looks clean but isn't) plus drought, flood, crop and quality alerts</td><td>SMS delivery is planned, not built</td></tr>
+      <tr><td>"Personal data and blame"</td><td>Village-level only; no names or numbers stored</td><td>Consent design for real SMS</td></tr>
+      <tr><td>"Made-up numbers"</td><td>Every number is a sourced fact or a labelled sample</td><td>Profits per hectare are placeholders</td></tr>
+    </table></div>
+    <p class="note"><b>Our own score of the idea today:</b> strong on problem, logic and honesty; weakest on real-world validation. That is why the very next step is one real village, not more features.</p>
+  </section>
+
+  <section class="card wide" id="sdgs">
+    <h2>SDGs</h2>
+    <p><b>SDG 6 Clean water and sanitation (main):</b> prompt 6.2 "Day Zero" (forecast and prevention) and 6.1 "water that looks clean but isn't" (purity check). <b>SDG 12 Responsible consumption and production:</b> it grows the most food and income per drop of water. <b>SDG 15 Life on land:</b> it protects aquifers from depletion, which <i>Nature</i> (2024) links to land subsidence and rivers running dry. Co-benefits: SDG 2 (stable harvests) and SDG 13 (drought and flood warnings).</p>
+  </section>
+  <section class="card wide" id="score">
+    <h2>Where each judging point is in this project</h2>
+    <div class="tablewrap"><table>
+      <tr><th>Rubric</th><th>Where to look</th></tr>
+      <tr><td>I1 Problem understanding and evidence</td><td>"Why this problem?": three sourced facts, plus root cause = invisibility</td></tr>
+      <tr><td>I2 Solution reasoning, feasibility, comparison</td><td>Competitor analysis (6 real competitors) + USP + greedy vs full search (step 4)</td></tr>
+      <tr><td>I3 Communication and reflection</td><td>"How the idea changed" + DECISION_LOG.md (AI accepted / changed / rejected)</td></tr>
+      <tr><td>E1 Working product and user journey</td><td>Steps 1→8: village → plan → ledger → optimise → passbook (voice) → purity check → alerts</td></tr>
+      <tr><td>E2 Technical understanding</td><td>Step 6 traces one month; README explains the search and its pruning</td></tr>
+      <tr><td>E3 Testing and reflection</td><td>16 tests (normal, edge, after-fix) in TESTING.md, 3 real bugs fixed; self-evaluation table</td></tr>
+    </table></div>
+  </section>
+  <footer>
+    WaterLedger, made for DAIS HackED (SDG 6: clean water and sanitation). Plain HTML + JavaScript, no libraries, no tracking, no personal data.
+    AI tools used and how their output was checked: see DECISION_LOG.md in the GitHub repo.
+  <details style="margin-top:8px"><summary>About the logo</summary>A water drop (water) cut through with ledger lines (an account book, and the layers of rock that hold groundwater). The wave is today's water balance; the dashed line above it is where the water used to be. Empty space inside the drop is water already spent.</details>
+  </footer>
+</main>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+  var W = window.WL, v = W.clone(W.SAMPLE_VILLAGE), optResult = null;
+  var FIELDS = ['catchmentHa','croplandHa','population','litresPerPersonDay','rechargeFactor','startStorageML','reserveMonths'];
+  var $ = function(id){ return document.getElementById(id); };
+  function fmt(x){ return Math.round(x).toLocaleString('en-IN'); }
+  function rupees(x){ return '₹' + (x/1e7).toFixed(2) + ' crore'; }
+
+  // ---------- build inputs ----------
+  function buildInputs(){
+    FIELDS.forEach(function(f){ $(f).value = v[f]; });
+    var r = $('rain'); r.innerHTML = '';
+    W.MONTHS.forEach(function(m,i){
+      var d = document.createElement('div');
+      d.innerHTML = m + '<input type="number" min="0" data-m="'+i+'" value="'+v.rainfallMm[i]+'">';
+      r.appendChild(d);
+    });
+    var c = $('crops'); c.innerHTML = '';
+    W.CROP_KEYS.forEach(function(k){
+      var cr = W.CROPS[k], row = document.createElement('div');
+      row.className = 'crop';
+      row.innerHTML = '<span>'+cr.icon+'</span><span>'+cr.name+'<small>'+W.cropGroundwaterMm(k)+' mm groundwater / ha</small></span>' +
+        '<input type="range" min="0" max="100" step="1" data-crop="'+k+'" value="'+(v.plan[k]||0)+'"><b id="p_'+k+'">'+(v.plan[k]||0)+'%</b>';
+      c.appendChild(row);
+    });
+  }
+  function readInputs(){
+    FIELDS.forEach(function(f){ v[f] = $(f).value === '' ? NaN : Number($(f).value); });
+    document.querySelectorAll('#rain input').forEach(function(el){ v.rainfallMm[+el.dataset.m] = el.value === '' ? NaN : Number(el.value); });
+    document.querySelectorAll('#crops input').forEach(function(el){ v.plan[el.dataset.crop] = Number(el.value); $('p_'+el.dataset.crop).textContent = el.value + '%'; });
+  }
+
+  // ---------- chart ----------
+  function drawChart(a, b, reserve){
+    var cv = $('chart'), ctx = cv.getContext('2d'), Wd = cv.width, H = cv.height, pad = {l:60,r:12,t:12,b:28};
+    ctx.clearRect(0,0,Wd,H);
+    var all = a.rows.map(function(r){return r.balance;}).concat(b ? b.rows.map(function(r){return r.balance;}) : []);
+    var max = Math.max.apply(null, all.concat([reserve*1.2, 10])), min = Math.min.apply(null, all.concat([0]));
+    var n = a.rows.length;
+    function X(i){ return pad.l + (Wd-pad.l-pad.r) * i/(n-1); }
+    function Y(val){ return pad.t + (H-pad.t-pad.b) * (1 - (val-min)/(max-min)); }
+    ctx.font = '12px system-ui'; ctx.fillStyle = '#5b6b78'; ctx.strokeStyle = '#e3eaef'; ctx.lineWidth = 1;
+    for (var g=0; g<=4; g++){ var val = min + (max-min)*g/4, y = Y(val); ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(Wd-pad.r,y); ctx.stroke(); ctx.fillText(fmt(val)+' ML', 4, y+4); }
+    for (var yr=0; yr<n/12; yr++){ ctx.fillText('Yr '+(yr+1), X(yr*12)+4, H-8); }
+    ctx.strokeStyle = '#e08a00'; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(pad.l,Y(reserve)); ctx.lineTo(Wd-pad.r,Y(reserve)); ctx.stroke(); ctx.setLineDash([]);
+    function line(s, col){ ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); s.rows.forEach(function(r,i){ i?ctx.lineTo(X(i),Y(r.balance)):ctx.moveTo(X(i),Y(r.balance)); }); ctx.stroke(); }
+    if (b) line(b, '#00897b');
+    line(a, '#c62828');
+    if (a.overdraftMonth !== null){ ctx.fillStyle = '#c62828'; ctx.beginPath(); ctx.arc(X(a.overdraftMonth), Y(a.rows[a.overdraftMonth].balance), 5, 0, 7); ctx.fill(); }
+    var m = +$('month').value; ctx.strokeStyle = 'rgba(21,101,192,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(m),pad.t); ctx.lineTo(X(m),H-pad.b); ctx.stroke();
+  }
+
+  // ---------- passbook ----------
+  function passbookRow(){
+    var useOpt = $('pbPlan').value === 'opt' && optResult && optResult.feasible;
+    var plan = useOpt ? optResult.plan : v.plan;
+    var sim = W.simulate(v, plan, $('scenario').value, 10);
+    return { r: sim.rows[+$('month').value], sim: sim };
+  }
+  function renderPassbook(){
+    var L = W.LANG[$('lang').value], x = passbookRow(), r = x.r, sim = x.sim;
+    var monthsLeft = Math.max(0, Math.floor(r.drinkingMonthsLeft));
+    var state = r.balance < sim.reserveML ? 'bad' : (r.balance < r.withdrawal*12 + sim.reserveML ? 'warn' : 'ok');
+    var shown = Math.min(monthsLeft, 36);
+    var drops = shown ? new Array(shown+1).join('💧') : '—';
+    var stateText = {ok:{en:'Healthy',hi:'ठीक है',mr:'सुरक्षित'},warn:{en:'Warning: less than a year left',hi:'चेतावनी: एक साल से कम पानी',mr:'इशारा: एका वर्षापेक्षा कमी पाणी'},bad:{en:'Overdraft: drinking water at risk',hi:'खाता खाली: पीने का पानी खतरे में',mr:'खाते रिकामे: पिण्याचे पाणी धोक्यात'}}[state][$('lang').value];
+    $('passbook').innerHTML =
+      '<div class="pb-head"><b>'+L.title+'</b><span>'+r.month+' · '+(r.year)+'</span></div>'+
+      '<div class="pb-line"><span>🌧️ '+L.deposit+'</span><b style="color:#00695c">+ '+fmt(r.deposit)+' ML</b></div>'+
+      '<div class="pb-line"><span>🚜 '+L.withdrawal+'</span><b style="color:#c62828">− '+fmt(r.withdrawal)+' ML</b></div>'+
+      '<div class="pb-line"><span>🏦 '+L.balance+'</span><b>'+fmt(r.balance)+' ML</b></div>'+
+      '<div class="pb-line"><span>'+monthsLeft+' '+L.months+'</span><span></span></div>'+
+      '<div class="drops">'+drops+(monthsLeft>36?' …':'')+'</div>'+
+      '<div class="status '+state+'">'+stateText+'</div>';
+    return { r: r, ok: state === 'ok' };
+  }
+  function speak(){
+    if (!('speechSynthesis' in window)) { alert('This browser has no speech voice.'); return; }
+    var lang = $('lang').value, x = renderPassbook();
+    var u = new SpeechSynthesisUtterance(W.LANG[lang].say(x.r, x.ok));
+    u.lang = {en:'en-IN', hi:'hi-IN', mr:'mr-IN'}[lang];
+    var voice = speechSynthesis.getVoices().filter(function(vo){ return vo.lang && vo.lang.toLowerCase().indexOf(lang) === 0; })[0];
+    if (voice) u.voice = voice;
+    u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+
+  // ---------- trace ----------
+  function renderTrace(sim){
+    var i = +$('month').value, r = sim.rows[i], prev = i ? sim.rows[i-1].balance : v.startStorageML;
+    var crop = sim.cropPerYear/12, drink = sim.drinkPerMonth;
+    $('trace').textContent =
+      'INPUT   '+r.month+' year '+r.year+': rain '+W.round(r.rainMm,1)+' mm on '+v.catchmentHa+' ha, recharge factor '+v.rechargeFactor+'\n'+
+      'DEPOSIT = rain × area × factor × 0.01  = '+W.round(r.rainMm,1)+' × '+v.catchmentHa+' × '+v.rechargeFactor+' × 0.01 = '+W.round(r.deposit,1)+' ML\n'+
+      'DRINK   = people × litres × 30.4 days / 1,000,000 = '+v.population+' × '+v.litresPerPersonDay+' × 30.4 / 1e6 = '+W.round(drink,1)+' ML\n'+
+      'CROPS   = Σ (hectares × groundwater mm × 0.01) / 12 = '+W.round(crop,1)+' ML\n'+
+      'BALANCE = '+W.round(prev,1)+' + '+W.round(r.deposit,1)+' − '+W.round(r.withdrawal,1)+' = '+W.round(r.balance,1)+' ML\n'+
+      'OUTPUT  '+Math.max(0,W.round(r.drinkingMonthsLeft,1))+' months of water left at today\'s use  ('+fmt(r.balance/2.5)+' Olympic pools)';
+  }
+
+  // ---------- optimiser ----------
+  function runOptimiser(){
+    var opts = { scenario: $('scenario').value, maxCropPct: Number($('maxCrop').value), minFoodPct: Number($('minFood').value) };
+    var t0 = performance.now(); optResult = W.optimise(v, opts); var ms = performance.now() - t0;
+    var g = W.greedy(v, opts);
+    if (!optResult.feasible){
+      $('optOut').innerHTML = '<p class="err" style="display:block">No crop plan fits. Even with no irrigation, homes use more than the rain puts back (budget '+fmt(optResult.budget)+' ML/yr). This village needs recharge works (check dams, farm ponds) or another drinking-water source.</p>';
+      update(); return;
+    }
+    function rowFor(name, plan, cls){
+      var s = W.simulate(v, plan, opts.scenario, 10);
+      var mix = W.CROP_KEYS.filter(function(k){return plan[k]>0;}).map(function(k){return W.CROPS[k].icon+' '+plan[k]+'%';}).join(' ');
+      return '<tr class="'+(cls||'')+'"><td><b>'+name+'</b><br><span class="note">'+mix+'</span></td><td>'+rupees(W.profitPerYear(v,plan))+'</td><td>'+fmt(W.cropUsePerYearML(v,plan))+' ML</td><td>'+(s.overdraftMonth===null?'<b style="color:#00897b">Never (10 yrs)</b>':'<b style="color:#c62828">'+W.calendar(s.overdraftMonth)+'</b>')+'</td></tr>';
+    }
+    var cur = W.profitPerYear(v, v.plan), diff = (optResult.profit - cur)/cur*100;
+    $('optOut').innerHTML = '<table><tr><th>Plan</th><th>Income / yr</th><th>Crop water / yr</th><th>Wells hit reserve</th></tr>'+
+      rowFor('Current plan', v.plan)+
+      rowFor('Obvious option: most ₹ per drop first (greedy)', g.plan)+
+      rowFor('WaterLedger plan (checked every mix)', optResult.plan, 'win')+'</table>'+
+      '<p class="note">Water budget for crops: '+fmt(optResult.budget)+' ML/yr. Searched '+fmt(optResult.checked)+' plans in '+Math.round(ms)+' ms. '+
+      'Income change vs today: <b>'+(diff>=0?'+':'')+diff.toFixed(1)+'%</b>. A good plan is decided by the village. WaterLedger only shows the trade-off.</p>';
+    $('pbPlan').value = 'opt';
+    update();
+  }
+
+  // ---------- main update ----------
+  function update(){
+    readInputs();
+    var total = W.CROP_KEYS.reduce(function(s,k){return s+(v.plan[k]||0);},0);
+    $('planTotal').textContent = 'Planted: ' + total + '% of cropland' + (total<100 ? ' (rest fallow)' : '');
+    $('planTotal').className = 'total' + (total>100 ? ' bad' : '');
+    var errs = W.validate(v);
+    if (errs.length){ $('err').style.display='block'; $('err').innerHTML = '<b>Fix these first:</b><br>' + errs.join('<br>'); return; }
+    $('err').style.display = 'none';
+    var sc = $('scenario').value, sim = W.simulate(v, v.plan, sc, 10);
+    var optSim = optResult && optResult.feasible ? W.simulate(v, optResult.plan, sc, 10) : null;
+    var dep = sim.rows.slice(0,12).reduce(function(s,r){return s+r.deposit;},0), wd = sim.rows.slice(0,12).reduce(function(s,r){return s+r.withdrawal;},0);
+    $('kDep').textContent = fmt(dep) + ' ML'; $('kWd').textContent = fmt(wd) + ' ML';
+    $('kWarn').textContent = W.calendar(sim.dangerMonth) || 'None';
+    $('kOver').textContent = W.calendar(sim.overdraftMonth) || 'Not in 10 yrs';
+    $('sentence').innerHTML = sim.overdraftMonth === null
+      ? 'With this plan the account stays above the drinking-water reserve for all 10 years.'
+      : 'From June 2026 the village takes out <b>'+(wd/dep).toFixed(1)+'×</b> what the rain puts back. At this rate the wells hit the drinking-water reserve in <b>'+W.calendar(sim.overdraftMonth)+'</b>. The early warning comes in <b>'+W.calendar(sim.dangerMonth)+'</b>, while there is still time to change crops.';
+    var sn = W.sensitivity(v, v.plan, sc);
+    function dm(i){ return W.calendar(i) || 'not within 10 years'; }
+    $('sens').innerHTML = '<b>How sure are we?</b> The rain-soak-in factor is the least certain number. If it is 30% lower, the overdraft comes in <b>'+dm(sn.low)+'</b>; if 30% higher, <b>'+dm(sn.high)+'</b>. That wide range is why real well data is the next step.';
+    drawChart(sim, optSim, sim.reserveML);
+    if (typeof renderAlerts==='function') renderAlerts();
+    renderPassbook(); renderTrace($('pbPlan').value==='opt' && optSim ? optSim : sim);
+  }
+
+  function cropTable(){
+    var h = '<tr><th>Crop</th><th>FAO water need (mm)</th><th>From rain (assumed)</th><th>Groundwater (mm/ha)</th><th>Profit ₹/ha (assumed)</th></tr>';
+    W.CROP_KEYS.forEach(function(k){ var c = W.CROPS[k]; h += '<tr><td>'+c.icon+' '+c.name+'</td><td>'+c.waterNeed+'</td><td>'+c.rainUsed+'</td><td>'+W.cropGroundwaterMm(k)+'</td><td>'+fmt(c.profit)+'</td></tr>'; });
+    $('cropTable').innerHTML = h;
+  }
+
+
+  // ---------- water purity ----------
+  var lastQuality = null;
+  function readQ(){ var r={}; ['ecoli','arsenic','fluoride','nitrate','tds','ph'].forEach(function(k){ var x=$('q_'+k).value; r[k]= x===''? undefined : Number(x); }); return r; }
+  function runQ(){
+    var res = W.waterQuality(readQ()); lastQuality = res;
+    var col = {safe:'#00897b',caution:'#e08a00',unsafe:'#c62828','not tested':'#5b6b78'};
+    var head = {safe:'✅ Safe to drink on these tests',caution:'⚠️ Drinkable but not ideal',unsafe:'⛔ UNSAFE: do not drink untreated'}[res.overall];
+    $('qOut').innerHTML = '<p style="font-weight:700;color:'+col[res.overall]+'">'+head+'</p><table><tr><th>Test</th><th>Reading</th><th>Limit</th><th>Result</th><th>What it means</th></tr>'+
+      res.items.map(function(it){ return '<tr><td>'+it.q.name+'</td><td>'+(it.value===undefined?'–':it.value)+'</td><td>'+(it.q.key==='ph'?'6.5–8.5':(it.q.ok===it.q.max? '≤ '+it.q.max : it.q.ok+' (max '+it.q.max+')'))+'</td><td style="color:'+col[it.status]+';font-weight:700">'+it.status+'</td><td class="note">'+(it.status==='safe'||it.status==='not tested'?'':it.q.why)+'</td></tr>'; }).join('')+'</table>';
+    renderAlerts();
+  }
+  $('qBtn').addEventListener('click', runQ);
+  $('qSample').addEventListener('click', function(){ var s={ecoli:0,arsenic:0.05,fluoride:0.6,nitrate:18,tds:420,ph:7.3}; Object.keys(s).forEach(function(k){$('q_'+k).value=s[k];}); runQ(); });
+
+  // ---------- alerts ----------
+  var registered = null;
+  function renderAlerts(){
+    if (!registered) { $('alertOut').innerHTML=''; return; }
+    var list = W.alerts(v, v.plan, $('scenario').value, lastQuality);
+    var icon = {drought:'🌵',flood:'🌊',crop:'🌾',quality:'🧪'};
+    $('alertOut').innerHTML = '<p class="note">Alerts for <b>'+registered.replace(/[<>&"']/g,'')+'</b> (scenario: '+$('scenario').selectedOptions[0].text+'). They update when you change the plan, the rain or a water test.</p>'+
+      (list.length? list.map(function(a){ return '<div class="al '+a.level+'"><b>'+icon[a.type]+' '+a.when+'</b>'+a.text+'</div>'; }).join('') : '<p class="note">No alerts: the account is healthy.</p>');
+  }
+  $('regBtn').addEventListener('click', function(){ registered = $('vReg').value.trim() || 'Sample village'; renderAlerts(); });
+
+  buildInputs(); cropTable(); update();
+  document.addEventListener('input', function(e){ if (e.target.closest('.grid') && e.target.id!=='maxCrop' && e.target.id!=='minFood'){ if (e.target.dataset.crop || FIELDS.indexOf(e.target.id)>=0 || e.target.dataset.m!==undefined || e.target.id==='scenario') optResult = null; update(); } });
+  $('scenario').addEventListener('change', function(){ optResult = null; update(); });
+  ['lang','pbPlan'].forEach(function(id){ $(id).addEventListener('change', update); });
+  $('optBtn').addEventListener('click', runOptimiser);
+  $('speak').addEventListener('click', speak);
+  $('reset').addEventListener('click', function(){ v = W.clone(W.SAMPLE_VILLAGE); optResult = null; buildInputs(); update(); });
+})();
+</script>
+<script>
+{
+  const cv=document.getElementById('pond'),hero=document.getElementById('hero');
+  const ctx=cv.getContext('2d');const S=3;let W=0,H=0,a,b,bed,img;
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function paintBed(){
+    const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+    const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#0d1236');gr.addColorStop(.55,'#2a2470');gr.addColorStop(1,'#0f5f7a');g.fillStyle=gr;g.fillRect(0,0,W,H);
+    // contour lines of the aquifer, like a watershed map
+    g.strokeStyle='rgba(143,124,248,.35)';g.lineWidth=1;
+    for(let k=0;k<14;k++){g.beginPath();for(let x=0;x<=W;x+=4){const y=H*(.1+k*.065)+Math.sin(x/(28+k*3)+k)*6+Math.sin(x/90)*10;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+    // glints
+    for(let i=0;i<120;i++){g.fillStyle='rgba(79,209,232,'+(Math.random()*.35)+')';g.fillRect(Math.random()*W,Math.random()*H,1.5,1.5)}
+    bed=g.getImageData(0,0,W,H).data;
+  }
+  function resize(){const r=hero.getBoundingClientRect();W=Math.max(60,Math.round(r.width/S));H=Math.max(40,Math.round(r.height/S));cv.width=W;cv.height=H;a=new Float32Array(W*H);b=new Float32Array(W*H);img=ctx.createImageData(W,H);paintBed();draw()}
+  function drop(x,y,r,s){x|=0;y|=0;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const X=x+i,Y=y+j;if(X>0&&Y>0&&X<W-1&&Y<H-1&&i*i+j*j<=r*r)a[Y*W+X]+=s}}
+  function step(){for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;b[i]=((a[i-1]+a[i+1]+a[i-W]+a[i+W])/2-b[i])*.975}const t=a;a=b;b=t}
+  function draw(){const d=img.data;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,dx=a[i-1]-a[i+1],dy=a[i-W]-a[i+W];let sx=Math.min(W-1,Math.max(0,(x+dx*.6)|0)),sy=Math.min(H-1,Math.max(0,(y+dy*.6)|0));const s=(sy*W+sx)*4,o=i*4,l=dx*1.4;d[o]=bed[s]+l;d[o+1]=bed[s+1]+l;d[o+2]=bed[s+2]+l*1.2;d[o+3]=255}ctx.putImageData(img,0,0)}
+  let last=0,raf;function loop(t){if(t-last>90){drop(Math.random()*W,Math.random()*H,1,220);last=t}step();draw();raf=requestAnimationFrame(loop)}
+  function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/S,(e.clientY-r.top)/S]}
+  hero.addEventListener('pointermove',e=>{const[p,q]=pos(e);drop(p,q,2,60)});
+  hero.addEventListener('pointerdown',e=>{const[p,q]=pos(e);drop(p,q,4,700)});
+  window.addEventListener('resize',()=>{resize()});
+  resize();
+  if(!reduce){raf=requestAnimationFrame(loop);document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(loop)})}
+}
+</script>
+</body>
+</html>
